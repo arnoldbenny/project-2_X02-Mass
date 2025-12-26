@@ -723,9 +723,9 @@ function exportObj() {
     } else {
       worldMatrix.copy(mesh.matrixWorld);
     }
-    worldMatrix.multiply(zUpMatrix);
-    worldMatrix.multiply(scaleMatrix);
     geometry.applyMatrix4(worldMatrix);
+    geometry.applyMatrix4(zUpMatrix);
+    geometry.applyMatrix4(scaleMatrix);
     geometry.computeVertexNormals();
 
     const position = geometry.attributes.position.array;
