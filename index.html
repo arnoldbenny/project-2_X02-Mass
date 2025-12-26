@@ -10,7 +10,7 @@
     <div id="app">
       <header class="ui-bar">
         <div>
-          <h1>project-2_X02-Mass</h1>
+          <h1>project-2_X02-Mass <span class="author-tag">Developed by Arnold benny</span></h1>
           <p>Brief-to-massing concept studio for early-stage towers.</p>
         </div>
         <div class="quick-stats" id="quickStats"></div>
@@ -82,6 +82,20 @@
                 <div class="slider-row">
                   <input type="range" id="totalHeightRange" data-key="totalHeight" min="20" max="600" step="1" />
                   <input type="number" id="totalHeight" data-key="totalHeight" min="20" max="600" step="1" />
+                </div>
+              </label>
+              <label class="slider-field">
+                <span>Tower scale</span>
+                <div class="slider-row">
+                  <input type="range" id="towerScaleRange" data-key="towerScale" min="0.5" max="1.5" step="0.01" />
+                  <input type="number" id="towerScale" data-key="towerScale" min="0.5" max="1.5" step="0.01" />
+                </div>
+              </label>
+              <label class="slider-field">
+                <span>Tower twist (deg)</span>
+                <div class="slider-row">
+                  <input type="range" id="towerTwistRange" data-key="towerTwist" min="0" max="360" step="1" />
+                  <input type="number" id="towerTwist" data-key="towerTwist" min="0" max="360" step="1" />
                 </div>
               </label>
             </div>
@@ -222,11 +236,17 @@
                 <input type="checkbox" id="includeFloorBreakdown" />
                 Include floor breakdown
               </label>
+              <label class="slider-field">
+                <span>Export scale (mm per unit)</span>
+                <div class="slider-row">
+                  <input type="range" id="exportScaleRange" data-key="exportScale" min="1" max="2000" step="1" />
+                  <input type="number" id="exportScale" data-key="exportScale" min="1" max="2000" step="1" />
+                </div>
+              </label>
             </div>
             <div class="panel-actions">
               <button id="exportExcel">Export Excel</button>
               <button id="exportObj" class="ghost">Export OBJ</button>
-              <button id="export3dm" class="ghost">Export 3DM</button>
             </div>
           </div>
         </aside>

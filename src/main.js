@@ -1,7 +1,5 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js';
-import rhino3dm from 'rhino3dm/rhino3dm.module.js';
 import ClipperLib from 'clipper-lib';
 import * as XLSX from 'xlsx';
 import { SITE_PRESETS } from './presets.js';
@@ -24,6 +22,8 @@ const inputElements = {
   farCap: document.getElementById('farCap'),
   gfaTarget: document.getElementById('gfaTarget'),
   totalHeight: document.getElementById('totalHeight'),
+  towerScale: document.getElementById('towerScale'),
+  towerTwist: document.getElementById('towerTwist'),
   podiumArea: document.getElementById('podiumArea'),
   podiumFloors: document.getElementById('podiumFloors'),
   podiumRotation: document.getElementById('podiumRotation'),
@@ -41,7 +41,8 @@ const inputElements = {
   residenceRotation: document.getElementById('residenceRotation'),
   residenceColor: document.getElementById('residenceColor'),
   reportName: document.getElementById('reportName'),
-  includeFloorBreakdown: document.getElementById('includeFloorBreakdown')
+  includeFloorBreakdown: document.getElementById('includeFloorBreakdown'),
+  exportScale: document.getElementById('exportScale')
 };
 
 const FLOOR_HEIGHTS = {
@@ -59,7 +60,9 @@ const defaults = {
   setback: 4,
   farCap: 8,
   gfaTarget: 120000,
-  totalHeight: 240,
+  totalHeight: 229,
+  towerScale: 1.27,
+  towerTwist: 339,
   podiumArea: 2800,
   podiumFloors: 6,
   podiumRotation: 0,
@@ -77,7 +80,8 @@ const defaults = {
   residenceRotation: 0,
   residenceColor: '#bdd9ff',
   reportName: 'Dubai Tower Study',
-  includeFloorBreakdown: true
+  includeFloorBreakdown: true,
+  exportScale: 1000
 };
 
 const state = { ...defaults };
@@ -268,24 +272,28 @@ function buildContext(siteWidth, siteDepth) {
   };
 
   const contextMaterial = new THREE.MeshStandardMaterial({
-    color: 0x1c1d22,
+    color: 0x8a8f98,
     roughness: 0.9,
     metalness: 0
   });
 
   const spacingX = siteWidth * 0.75;
   const spacingZ = siteDepth * 0.75;
-  const count = 8;
+  const count = 222;
   for (let i = 0; i < count; i += 1) {
     const width = 6 + random() * 10;
     const depth = 6 + random() * 10;
-    const height = 8 + random() * 30;
+    const height = 8 + random() * 42;
     const geometry = new THREE.BoxGeometry(width, height, depth);
     const mesh = new THREE.Mesh(geometry, contextMaterial);
-    const x = (random() - 0.5) * spacingX * 2;
-    const z = (random() - 0.5) * spacingZ * 2;
-    const offsetX = Math.sign(x) * (siteWidth * 0.6 + random() * 20);
-    const offsetZ = Math.sign(z) * (siteDepth * 0.6 + random() * 20);
+    const angle = random() * Math.PI * 2;
+    const radius =
+      Math.max(siteWidth, siteDepth) * (0.6 + random() * 1.1) +
+      random() * 10;
+    const x = Math.cos(angle) * radius + (random() - 0.5) * spacingX * 0.2;
+    const z = Math.sin(angle) * radius + (random() - 0.5) * spacingZ * 0.2;
+    const offsetX = Math.sign(x) * (siteWidth * 0.3 + random() * 8);
+    const offsetZ = Math.sign(z) * (siteDepth * 0.3 + random() * 8);
     mesh.position.set(x + offsetX, height * 0.5, z + offsetZ);
     contextGroup.add(mesh);
   }
@@ -413,7 +421,7 @@ function buildMassing() {
   clearGroup(contextGroup);
 
   const siteMaterial = new THREE.MeshStandardMaterial({
-    color: 0x121318,
+    color: 0x1f5f38,
     roughness: 0.9,
     metalness: 0
   });
@@ -428,7 +436,14 @@ function buildMassing() {
   siteGroup.add(siteMesh);
 
   let currentHeight = 0;
+  const totalFloors =
+    effectiveFloors.podium +
+    effectiveFloors.retail +
+    effectiveFloors.office +
+    effectiveFloors.residence;
+  const totalHeight = metrics.totalHeightUsed || 1;
   const exportMeshes = [];
+  let floorIndex = 0;
   metrics.blocks.forEach((block) => {
     if (block.floors <= 0) {
       return;
@@ -449,20 +464,28 @@ function buildMassing() {
       metalness: 0,
       roughness: 0.6
     });
+    material.name = block.label;
 
     const mesh = new THREE.InstancedMesh(geometry, material, block.floors);
+    mesh.userData.label = block.label;
     const rotationRad = THREE.MathUtils.degToRad(block.rotation);
+    const twistRad = THREE.MathUtils.degToRad(state.towerTwist);
     const tempMatrix = new THREE.Matrix4();
     const rotationMatrix = new THREE.Matrix4().makeRotationY(rotationRad);
+    const scaleMatrix = new THREE.Matrix4().makeScale(state.towerScale, 1, state.towerScale);
 
     for (let i = 0; i < block.floors; i += 1) {
-      const positionMatrix = new THREE.Matrix4().makeTranslation(
-        0,
-        currentHeight + i * block.floorHeight,
-        0
-      );
-      tempMatrix.multiplyMatrices(positionMatrix, rotationMatrix);
+      const elevation = currentHeight + i * block.floorHeight;
+      const t = totalFloors > 1 ? floorIndex / (totalFloors - 1) : 0;
+      const twistMatrix = new THREE.Matrix4().makeRotationY(twistRad * t);
+      const positionMatrix = new THREE.Matrix4().makeTranslation(0, elevation, 0);
+      tempMatrix.identity();
+      tempMatrix.multiply(positionMatrix);
+      tempMatrix.multiply(twistMatrix);
+      tempMatrix.multiply(rotationMatrix);
+      tempMatrix.multiply(scaleMatrix);
       mesh.setMatrixAt(i, tempMatrix);
+      floorIndex += 1;
     }
 
     mesh.instanceMatrix.needsUpdate = true;
@@ -586,21 +609,49 @@ function bindInputs() {
 
 function exportExcel(outputs) {
   const workbook = XLSX.utils.book_new();
-  const summarySheet = XLSX.utils.json_to_sheet([
-    {
-      location: state.location,
-      sitePreset: SITE_PRESETS.find((item) => item.id === state.sitePreset)?.label || '',
-      siteWidth: state.siteWidth,
-      siteDepth: state.siteDepth,
-      setback: state.setback,
-      farCap: state.farCap,
-      gfaTarget: state.gfaTarget,
-      gfaUsed: outputs.metrics.gfaUsed,
-      heightLimit: state.totalHeight,
-      heightUsed: outputs.metrics.totalHeightUsed
-    }
+  const summarySheet = XLSX.utils.aoa_to_sheet([
+    ['Field', 'Value'],
+    ['Location', state.location],
+    ['Building Shape', SITE_PRESETS.find((item) => item.id === state.sitePreset)?.label || ''],
+    ['Site Width (m)', state.siteWidth],
+    ['Site Depth (m)', state.siteDepth],
+    ['Setback (m)', state.setback],
+    ['FAR Cap', state.farCap],
+    ['Target GFA (sqm)', state.gfaTarget],
+    ['Total Height Limit (m)', state.totalHeight],
+    ['Tower Scale', state.towerScale],
+    ['Tower Twist (deg)', state.towerTwist],
+    ['Podium Area (sqm)', state.podiumArea],
+    ['Podium Floors', state.podiumFloors],
+    ['Podium Rotation (deg)', state.podiumRotation],
+    ['Podium Color', state.podiumColor],
+    ['Office Area (sqm)', state.officeArea],
+    ['Office Floors', state.officeFloors],
+    ['Office Rotation (deg)', state.officeRotation],
+    ['Office Color', state.officeColor],
+    ['Retail Area (sqm)', state.retailArea],
+    ['Retail Floors', state.retailFloors],
+    ['Retail Rotation (deg)', state.retailRotation],
+    ['Retail Color', state.retailColor],
+    ['Residence Area (sqm)', state.residenceArea],
+    ['Residence Floors', state.residenceFloors],
+    ['Residence Rotation (deg)', state.residenceRotation],
+    ['Residence Color', state.residenceColor],
+    ['Include Floor Breakdown', state.includeFloorBreakdown ? 'Yes' : 'No']
   ]);
-  XLSX.utils.book_append_sheet(workbook, summarySheet, 'Summary');
+  XLSX.utils.book_append_sheet(workbook, summarySheet, 'Inputs');
+  summarySheet['!cols'] = [{ wch: 28 }, { wch: 32 }];
+
+  const outputsSheet = XLSX.utils.aoa_to_sheet([
+    ['Metric', 'Value'],
+    ['Site Area (sqm)', outputs.metrics.siteArea],
+    ['Buildable Area (sqm)', outputs.metrics.buildableArea],
+    ['GFA Used (sqm)', outputs.metrics.gfaUsed],
+    ['FAR Used', outputs.metrics.farUsed],
+    ['Height Used (m)', outputs.metrics.totalHeightUsed]
+  ]);
+  XLSX.utils.book_append_sheet(workbook, outputsSheet, 'Outputs');
+  outputsSheet['!cols'] = [{ wch: 28 }, { wch: 24 }];
 
   const programRows = outputs.metrics.blocks.map((block) => ({
     program: block.label,
@@ -612,15 +663,14 @@ function exportExcel(outputs) {
   }));
   const programSheet = XLSX.utils.json_to_sheet(programRows);
   XLSX.utils.book_append_sheet(workbook, programSheet, 'Programs');
-
-  const siteSheet = XLSX.utils.json_to_sheet([
-    {
-      siteArea: outputs.metrics.siteArea,
-      buildableArea: outputs.metrics.buildableArea,
-      farUsed: outputs.metrics.farUsed
-    }
-  ]);
-  XLSX.utils.book_append_sheet(workbook, siteSheet, 'Site');
+  programSheet['!cols'] = [
+    { wch: 16 },
+    { wch: 14 },
+    { wch: 10 },
+    { wch: 14 },
+    { wch: 14 },
+    { wch: 12 }
+  ];
 
   if (state.includeFloorBreakdown) {
     const floorRows = [];
@@ -638,117 +688,152 @@ function exportExcel(outputs) {
     });
     const floorsSheet = XLSX.utils.json_to_sheet(floorRows);
     XLSX.utils.book_append_sheet(workbook, floorsSheet, 'Floors');
+    floorsSheet['!cols'] = [{ wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 12 }];
   }
 
   const filename = `${state.reportName || 'massing-report'}.xlsx`;
+  workbook.Workbook = workbook.Workbook || {};
+  workbook.Workbook.Sheets = [
+    { name: 'Inputs', color: 'FF6F43' },
+    { name: 'Outputs', color: '5DADE2' },
+    { name: 'Programs', color: '58D68D' },
+    { name: 'Floors', color: 'F5B041' }
+  ];
   XLSX.writeFile(workbook, filename);
 }
 
-function exportObj(exportMeshes) {
-  const exporter = new OBJExporter();
-  const exportGroup = new THREE.Group();
-
-  exportMeshes.forEach(({ mesh }) => {
-    if (!mesh.isInstancedMesh) {
-      exportGroup.add(mesh.clone());
-      return;
-    }
-    const tempMatrix = new THREE.Matrix4();
-    for (let i = 0; i < mesh.count; i += 1) {
-      mesh.getMatrixAt(i, tempMatrix);
-      const geometry = mesh.geometry.clone();
-      geometry.applyMatrix4(tempMatrix);
-      const slab = new THREE.Mesh(geometry, mesh.material);
-      exportGroup.add(slab);
-    }
-  });
-
-  exportGroup.rotation.x = -Math.PI / 2;
-  exportGroup.updateMatrixWorld(true);
-
-  const data = exporter.parse(exportGroup);
-  const blob = new Blob([data], { type: 'text/plain' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'massing.obj';
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
-async function export3dm(exportMeshes) {
-  const rhino = await rhino3dm();
-  const file = new rhino.File3dm();
-  const layerIndexByName = {};
+function exportObj() {
+  scene.updateMatrixWorld(true);
   const zUpMatrix = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
+  const scaleMatrix = new THREE.Matrix4().makeScale(
+    state.exportScale,
+    state.exportScale,
+    state.exportScale
+  );
+  const mtlEntries = [];
+  let objLines = ['mtllib massing.mtl'];
+  let vertexOffset = 0;
+  const mtlNames = new Set();
 
-  const getLayerIndex = (name, color) => {
-    if (layerIndexByName[name] !== undefined) {
-      return layerIndexByName[name];
-    }
-    const layer = new rhino.Layer();
-    layer.name = name;
-    layer.color = new rhino.Color(color.r * 255, color.g * 255, color.b * 255);
-    const index = file.layers().add(layer);
-    layerIndexByName[name] = index;
-    return index;
-  };
-
-  const addMeshObject = (mesh, label, color, matrix) => {
+  const writeMesh = (mesh, name, color, matrixOverride) => {
     const geometry = mesh.geometry.clone();
-    if (matrix) {
-      geometry.applyMatrix4(matrix);
+    const worldMatrix = new THREE.Matrix4();
+    if (matrixOverride) {
+      worldMatrix.copy(matrixOverride);
     } else {
-      geometry.applyMatrix4(mesh.matrixWorld);
+      worldMatrix.copy(mesh.matrixWorld);
     }
-    geometry.applyMatrix4(zUpMatrix);
-    const rhinoMesh = new rhino.Mesh();
-    const positions = geometry.attributes.position.array;
-    for (let i = 0; i < positions.length; i += 3) {
-      rhinoMesh.vertices().add(positions[i], positions[i + 1], positions[i + 2]);
+    worldMatrix.multiply(zUpMatrix);
+    worldMatrix.multiply(scaleMatrix);
+    geometry.applyMatrix4(worldMatrix);
+    geometry.computeVertexNormals();
+
+    const position = geometry.attributes.position.array;
+    const normal = geometry.attributes.normal?.array || [];
+    objLines.push(`o ${name}`);
+    objLines.push(`usemtl ${name}`);
+
+    for (let i = 0; i < position.length; i += 3) {
+      objLines.push(`v ${position[i]} ${position[i + 1]} ${position[i + 2]}`);
     }
+    const hasNormals = normal.length > 0;
+    for (let i = 0; i < normal.length; i += 3) {
+      objLines.push(`vn ${normal[i]} ${normal[i + 1]} ${normal[i + 2]}`);
+    }
+
     const index = geometry.index ? geometry.index.array : null;
+    const vertexCount = position.length / 3;
     if (index) {
       for (let i = 0; i < index.length; i += 3) {
-        rhinoMesh.faces().addFace(index[i], index[i + 1], index[i + 2]);
+        const a = index[i] + 1 + vertexOffset;
+        const b = index[i + 1] + 1 + vertexOffset;
+        const c = index[i + 2] + 1 + vertexOffset;
+        objLines.push(
+          hasNormals ? `f ${a}//${a} ${b}//${b} ${c}//${c}` : `f ${a} ${b} ${c}`
+        );
       }
     } else {
-      for (let i = 0; i < positions.length / 3; i += 3) {
-        rhinoMesh.faces().addFace(i, i + 1, i + 2);
+      for (let i = 0; i < vertexCount; i += 3) {
+        const a = i + 1 + vertexOffset;
+        const b = i + 2 + vertexOffset;
+        const c = i + 3 + vertexOffset;
+        objLines.push(
+          hasNormals ? `f ${a}//${a} ${b}//${b} ${c}//${c}` : `f ${a} ${b} ${c}`
+        );
       }
     }
-    rhinoMesh.normals().computeNormals();
 
-    const attributes = new rhino.ObjectAttributes();
-    attributes.layerIndex = getLayerIndex(label, color);
-    attributes.objectColor = new rhino.Color(color.r * 255, color.g * 255, color.b * 255);
-    attributes.colorSource = rhino.ObjectColorSource.ColorFromObject;
-
-    file.objects().add(rhinoMesh, attributes);
+    vertexOffset += vertexCount;
+    if (!mtlNames.has(name)) {
+      mtlNames.add(name);
+      const rgb = new THREE.Color(color);
+      mtlEntries.push(
+        `newmtl ${name}\nKd ${rgb.r.toFixed(4)} ${rgb.g.toFixed(4)} ${rgb.b.toFixed(
+          4
+        )}\nKa 0 0 0\nKs 0 0 0\nNs 10\n`
+      );
+    }
   };
 
   const tempMatrix = new THREE.Matrix4();
-  exportMeshes.forEach(({ mesh, label, color }) => {
-    const rgb = new THREE.Color(color);
-    if (!mesh.isInstancedMesh) {
-      addMeshObject(mesh, label, rgb);
-      return;
-    }
+  const exportFromInstanced = (mesh, name, color) => {
     for (let i = 0; i < mesh.count; i += 1) {
       mesh.getMatrixAt(i, tempMatrix);
-      addMeshObject(mesh, label, rgb, tempMatrix);
+      const worldMatrix = new THREE.Matrix4().multiplyMatrices(mesh.matrixWorld, tempMatrix);
+      writeMesh(mesh, name, color, worldMatrix);
+    }
+  };
+
+  // Program masses
+  massingGroup.children.forEach((mesh) => {
+    const name = mesh.userData?.label || mesh.material?.name || 'Massing';
+    const color = mesh.material?.color || new THREE.Color(0xffffff);
+    const label = name;
+    if (mesh.isInstancedMesh) {
+      exportFromInstanced(mesh, label, color);
+    } else {
+      writeMesh(mesh, label, color);
     }
   });
 
-  const bytes = file.toByteArray();
-  const blob = new Blob([bytes], { type: 'application/octet-stream' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'massing.3dm';
-  link.click();
-  URL.revokeObjectURL(url);
+  // Site
+  siteGroup.children.forEach((mesh) => {
+    if (mesh.isMesh) {
+      writeMesh(mesh, 'Site', mesh.material?.color || new THREE.Color(0x1f5f38));
+    }
+  });
+
+  // Context
+  contextGroup.children.forEach((mesh, index) => {
+    if (mesh.isMesh) {
+      writeMesh(
+        mesh,
+        `Context_${index + 1}`,
+        mesh.material?.color || new THREE.Color(0x8a8f98)
+      );
+    }
+  });
+
+  const objData = objLines.join('\n');
+  const mtlData = mtlEntries.join('\n');
+
+  const objBlob = new Blob([objData], { type: 'text/plain' });
+  const objUrl = URL.createObjectURL(objBlob);
+  const objLink = document.createElement('a');
+  objLink.href = objUrl;
+  objLink.download = 'massing.obj';
+  objLink.click();
+  URL.revokeObjectURL(objUrl);
+
+  const mtlBlob = new Blob([mtlData], { type: 'text/plain' });
+  const mtlUrl = URL.createObjectURL(mtlBlob);
+  const mtlLink = document.createElement('a');
+  mtlLink.href = mtlUrl;
+  mtlLink.download = 'massing.mtl';
+  mtlLink.click();
+  URL.revokeObjectURL(mtlUrl);
 }
+
 
 function quickGenerate() {
   const sitePolygon = createRectanglePolygon(state.siteWidth, state.siteDepth);
@@ -848,13 +933,8 @@ document.getElementById('exportExcel').addEventListener('click', () => {
 });
 
 document.getElementById('exportObj').addEventListener('click', () => {
-  const outputs = buildMassing();
-  exportObj(outputs.exportMeshes);
-});
-
-document.getElementById('export3dm').addEventListener('click', async () => {
-  const outputs = buildMassing();
-  await export3dm(outputs.exportMeshes);
+  buildMassing();
+  exportObj();
 });
 
 window.addEventListener('resize', resize);
