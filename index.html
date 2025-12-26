@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>project-2_X02-Mass</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="ui-bar">
+        <div>
+          <h1>project-2_X02-Mass</h1>
+          <p>Brief-to-massing concept studio for early-stage towers.</p>
+        </div>
+        <div class="quick-stats" id="quickStats"></div>
+      </header>
+      <div class="workspace">
+        <aside class="panel" id="controlPanel">
+          <div class="tabs">
+            <button class="tab is-active" data-tab="general">General</button>
+            <button class="tab" data-tab="podium">Podium</button>
+            <button class="tab" data-tab="office">Office</button>
+            <button class="tab" data-tab="retail">Retail</button>
+            <button class="tab" data-tab="residence">Residence</button>
+            <button class="tab" data-tab="exports">Exports</button>
+          </div>
+          <div class="tab-content is-active" data-tab="general">
+            <h2>General</h2>
+            <div class="panel-section">
+              <label>
+                Location
+                <select id="location"></select>
+              </label>
+              <div class="standard-pill" id="standardPill">Standard: Manual</div>
+              <div class="standard-note" id="standardNote"></div>
+            </div>
+            <div class="panel-section">
+              <label>
+                Building shape
+                <select id="sitePreset"></select>
+              </label>
+              <label class="slider-field">
+                <span>Site width (m)</span>
+                <div class="slider-row">
+                  <input type="range" id="siteWidthRange" data-key="siteWidth" min="40" max="200" step="2" />
+                  <input type="number" id="siteWidth" data-key="siteWidth" min="40" max="200" step="2" />
+                </div>
+              </label>
+              <label class="slider-field">
+                <span>Site depth (m)</span>
+                <div class="slider-row">
+                  <input type="range" id="siteDepthRange" data-key="siteDepth" min="40" max="200" step="2" />
+                  <input type="number" id="siteDepth" data-key="siteDepth" min="40" max="200" step="2" />
+                </div>
+              </label>
+              <label class="slider-field">
+                <span>Setback (m)</span>
+                <div class="slider-row">
+                  <input type="range" id="setbackRange" data-key="setback" min="0" max="30" step="0.5" />
+                  <input type="number" id="setback" data-key="setback" min="0" max="30" step="0.5" />
+                </div>
+              </label>
+            </div>
+            <div class="panel-section">
+              <label class="slider-field">
+                <span>FAR cap</span>
+                <div class="slider-row">
+                  <input type="range" id="farCapRange" data-key="farCap" min="1" max="20" step="0.1" />
+                  <input type="number" id="farCap" data-key="farCap" min="1" max="20" step="0.1" />
+                </div>
+              </label>
+              <label class="slider-field">
+                <span>Target GFA (sqm)</span>
+                <div class="slider-row">
+                  <input type="range" id="gfaTargetRange" data-key="gfaTarget" min="5000" max="500000" step="500" />
+                  <input type="number" id="gfaTarget" data-key="gfaTarget" min="5000" max="500000" step="500" />
+                </div>
+              </label>
+              <label class="slider-field">
+                <span>Total height (m)</span>
+                <div class="slider-row">
+                  <input type="range" id="totalHeightRange" data-key="totalHeight" min="20" max="600" step="1" />
+                  <input type="number" id="totalHeight" data-key="totalHeight" min="20" max="600" step="1" />
+                </div>
+              </label>
+            </div>
+            <div class="panel-actions">
+              <button id="quickGenerate">Quick generate</button>
+              <button id="resetDefaults" class="ghost">Reset</button>
+            </div>
+            <div class="panel-section report" id="reportPanel"></div>
+          </div>
+          <div class="tab-content" data-tab="podium">
+            <h2>Podium</h2>
+            <div class="panel-section">
+              <label class="slider-field">
+                <span>Podium area (sqm)</span>
+                <div class="slider-row">
+                  <input type="range" id="podiumAreaRange" data-key="podiumArea" min="200" max="10000" step="50" />
+                  <input type="number" id="podiumArea" data-key="podiumArea" min="200" max="10000" step="50" />
+                </div>
+              </label>
+              <label class="slider-field">
+                <span>Podium floors</span>
+                <div class="slider-row">
+                  <input type="range" id="podiumFloorsRange" data-key="podiumFloors" min="1" max="20" step="1" />
+                  <input type="number" id="podiumFloors" data-key="podiumFloors" min="1" max="20" step="1" />
+                </div>
+              </label>
+              <label class="slider-field">
+                <span>Podium rotation (deg)</span>
+                <div class="slider-row">
+                  <input type="range" id="podiumRotationRange" data-key="podiumRotation" min="-180" max="180" step="1" />
+                  <input type="number" id="podiumRotation" data-key="podiumRotation" min="-180" max="180" step="1" />
+                </div>
+              </label>
+              <label>
+                Podium color
+                <input type="color" id="podiumColor" />
+              </label>
+            </div>
+          </div>
+          <div class="tab-content" data-tab="office">
+            <h2>Office</h2>
+            <div class="panel-section">
+              <label class="slider-field">
+                <span>Office area (sqm)</span>
+                <div class="slider-row">
+                  <input type="range" id="officeAreaRange" data-key="officeArea" min="200" max="10000" step="50" />
+                  <input type="number" id="officeArea" data-key="officeArea" min="200" max="10000" step="50" />
+                </div>
+              </label>
+              <label class="slider-field">
+                <span>Office floors</span>
+                <div class="slider-row">
+                  <input type="range" id="officeFloorsRange" data-key="officeFloors" min="1" max="80" step="1" />
+                  <input type="number" id="officeFloors" data-key="officeFloors" min="1" max="80" step="1" />
+                </div>
+              </label>
+              <label class="slider-field">
+                <span>Office rotation (deg)</span>
+                <div class="slider-row">
+                  <input type="range" id="officeRotationRange" data-key="officeRotation" min="-180" max="180" step="1" />
+                  <input type="number" id="officeRotation" data-key="officeRotation" min="-180" max="180" step="1" />
+                </div>
+              </label>
+              <label>
+                Office color
+                <input type="color" id="officeColor" />
+              </label>
+            </div>
+          </div>
+          <div class="tab-content" data-tab="retail">
+            <h2>Retail</h2>
+            <div class="panel-section">
+              <label class="slider-field">
+                <span>Retail area (sqm)</span>
+                <div class="slider-row">
+                  <input type="range" id="retailAreaRange" data-key="retailArea" min="200" max="10000" step="50" />
+                  <input type="number" id="retailArea" data-key="retailArea" min="200" max="10000" step="50" />
+                </div>
+              </label>
+              <label class="slider-field">
+                <span>Retail floors</span>
+                <div class="slider-row">
+                  <input type="range" id="retailFloorsRange" data-key="retailFloors" min="1" max="30" step="1" />
+                  <input type="number" id="retailFloors" data-key="retailFloors" min="1" max="30" step="1" />
+                </div>
+              </label>
+              <label class="slider-field">
+                <span>Retail rotation (deg)</span>
+                <div class="slider-row">
+                  <input type="range" id="retailRotationRange" data-key="retailRotation" min="-180" max="180" step="1" />
+                  <input type="number" id="retailRotation" data-key="retailRotation" min="-180" max="180" step="1" />
+                </div>
+              </label>
+              <label>
+                Retail color
+                <input type="color" id="retailColor" />
+              </label>
+            </div>
+          </div>
+          <div class="tab-content" data-tab="residence">
+            <h2>Residence</h2>
+            <div class="panel-section">
+              <label class="slider-field">
+                <span>Residence area (sqm)</span>
+                <div class="slider-row">
+                  <input type="range" id="residenceAreaRange" data-key="residenceArea" min="200" max="10000" step="50" />
+                  <input type="number" id="residenceArea" data-key="residenceArea" min="200" max="10000" step="50" />
+                </div>
+              </label>
+              <label class="slider-field">
+                <span>Residence floors</span>
+                <div class="slider-row">
+                  <input type="range" id="residenceFloorsRange" data-key="residenceFloors" min="1" max="100" step="1" />
+                  <input type="number" id="residenceFloors" data-key="residenceFloors" min="1" max="100" step="1" />
+                </div>
+              </label>
+              <label class="slider-field">
+                <span>Residence rotation (deg)</span>
+                <div class="slider-row">
+                  <input type="range" id="residenceRotationRange" data-key="residenceRotation" min="-180" max="180" step="1" />
+                  <input type="number" id="residenceRotation" data-key="residenceRotation" min="-180" max="180" step="1" />
+                </div>
+              </label>
+              <label>
+                Residence color
+                <input type="color" id="residenceColor" />
+              </label>
+            </div>
+          </div>
+          <div class="tab-content" data-tab="exports">
+            <h2>Exports</h2>
+            <div class="panel-section">
+              <label>
+                Report name
+                <input type="text" id="reportName" placeholder="Dubai Tower Study" />
+              </label>
+              <label class="checkbox">
+                <input type="checkbox" id="includeFloorBreakdown" />
+                Include floor breakdown
+              </label>
+            </div>
+            <div class="panel-actions">
+              <button id="exportExcel">Export Excel</button>
+              <button id="exportObj" class="ghost">Export OBJ</button>
+              <button id="export3dm" class="ghost">Export 3DM</button>
+            </div>
+          </div>
+        </aside>
+        <section class="views">
+          <div class="view-card">
+            <h3>Perspective</h3>
+            <div class="viewport" id="viewport3d"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

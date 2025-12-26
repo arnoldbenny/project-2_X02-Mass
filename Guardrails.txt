@@ -1,0 +1,12 @@
+Dont push to GitHub unless i tell you to.
+Dont pull from GitHub unless i tell you to.
+Always push and pull with git from my account arnoldbenny with email arnoldbenny97@gmail.com
+be brief , concise and avoid long summaries and filler words in your responses to save token usage.
+Make sure the document title matches the repository name , so the browser tab always shows repo name.
+on the first git push make sure the default main branch is named main , do not change the name to anything else.
+Give each git commited file or folder a unique description based on what the commit was about.
+Create an initial README.md which gives a paragraph summary of the project as a whole as well as a feature list , getting started and controls at the first push commit to GitHub.
+The README.md header should always be the same as the repo name.
+Update the READ.me before each push to GitHub to include any major new features, getting started , or controls, dont update the README.md with minor changes.
+Dont keep track of git commits after each instruction or git diff cacheing , only check changes when merging and pushing to git.
+Dont compact the context unless i tell you to do.
